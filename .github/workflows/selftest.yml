@@ -21,9 +21,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # ubuntu: GNU tools, mawk, PowerShell 7 for check.ps1.
-        # macos: bash 3.2 and the BSD tools the library promises to run on.
-        # windows: Git for Windows' bash, Windows PowerShell 5.1.
+        # ubuntu: GNU grep and sed with mawk (Debian's and Ubuntu's default awk),
+        #   PowerShell 7 for check.ps1.
+        # macos: the system bash 3.2 and the BSD tools.
+        # windows: Git for Windows' bash and gawk, Windows PowerShell 5.1.
+        # The "Tool versions" step prints what each job actually ran with.
         os: [ubuntu-latest, macos-latest, windows-latest]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
@@ -49,6 +51,18 @@ jobs:
             test -x "$p" || { echo "missing: $p"; exit 1; }
             ln -s "$p" "$RUNNER_TEMP/system-tools/$(basename "$p")"
           done
+          echo "$RUNNER_TEMP/system-tools" >> "$GITHUB_PATH"
+
+      # The image's awk is gawk, which Windows covers; put mawk first here.
+      - name: mawk first on PATH (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          if ! test -x /usr/bin/mawk; then
+            sudo apt-get install -y --no-install-recommends mawk
+          fi
+          test -x /usr/bin/mawk || { echo "missing: /usr/bin/mawk"; exit 1; }
+          mkdir -p "$RUNNER_TEMP/system-tools"
+          ln -s /usr/bin/mawk "$RUNNER_TEMP/system-tools/awk"
           echo "$RUNNER_TEMP/system-tools" >> "$GITHUB_PATH"
 
       - name: Tool versions
