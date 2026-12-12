@@ -36,6 +36,31 @@ jobs:
         with:
           persist-credentials: false
 
+      # The image puts Homebrew first on PATH, and its tools would shadow the
+      # system ones the library promises to run on. Put the system bash and the
+      # BSD text tools first instead, each named, so a missing one fails here.
+      - name: System bash and BSD tools first on PATH (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          mkdir -p "$RUNNER_TEMP/system-tools"
+          for p in /bin/bash /usr/bin/awk /usr/bin/grep /usr/bin/sed /usr/bin/sort \
+                   /usr/bin/od /usr/bin/find /usr/bin/cut /usr/bin/tr /usr/bin/wc \
+                   /usr/bin/head /usr/bin/tail; do
+            test -x "$p" || { echo "missing: $p"; exit 1; }
+            ln -s "$p" "$RUNNER_TEMP/system-tools/$(basename "$p")"
+          done
+          echo "$RUNNER_TEMP/system-tools" >> "$GITHUB_PATH"
+
+      - name: Tool versions
+        run: |
+          command -v bash awk grep sed git
+          bash -c 'echo "bash $BASH_VERSION"'
+          v="$(awk --version 2>/dev/null)" || v="$(awk -W version 2>&1)"
+          echo "awk: ${v%%$'\n'*}"
+          v="$(grep --version 2>&1)"
+          echo "grep: ${v%%$'\n'*}"
+          git --version
+
       - name: Rule fixtures
         run: bash scripts/test-rules.sh
 
