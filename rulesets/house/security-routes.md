@@ -8,7 +8,17 @@ applies_to:
   - "**/pages/api/**"
   - "**/app/api/**"
   - "**/*.route.ts"
+  - "**/*.route.mts"
+  - "**/*.route.cts"
+  - "**/*.route.js"
+  - "**/*.route.mjs"
+  - "**/*.route.cjs"
   - "**/*.controller.ts"
+  - "**/*.controller.mts"
+  - "**/*.controller.cts"
+  - "**/*.controller.js"
+  - "**/*.controller.mjs"
+  - "**/*.controller.cjs"
 enabled: true
 ---
 

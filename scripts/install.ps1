@@ -96,6 +96,7 @@ Copy-Engine "scripts/check.ps1"      "scripts/check.ps1"
 Copy-Engine "scripts/check.sh"       "scripts/check.sh"
 Copy-Engine "scripts/test-rules.ps1" "scripts/test-rules.ps1"
 Copy-Engine "scripts/test-rules.sh"  "scripts/test-rules.sh"
+Copy-Engine "scripts/lib/candidates.sh" "scripts/lib/candidates.sh"
 foreach ($d in $fixtureDirs) {
   if (Test-CoreRule $d.Name) { Copy-EngineDir "fixtures/$($d.Name)" "fixtures/$($d.Name)" "*.txt" "engine" }
 }
