@@ -87,6 +87,11 @@ and a run that misses a candidate ends without a verdict instead of with one.
   CRLF, a space and non-ASCII in names, files in the root. `prepare` produced
   exactly the expected set on Windows (Git Bash), Ubuntu 22.04 and 24.04 (mawk);
   four mutants of the parser and predicate were each caught.
+- **In CI on every pull request**: a new workflow, `.github/workflows/selftest.yml`
+  (repository only, no secrets), runs the whole suite on ubuntu with mawk, on
+  macOS with the system bash 3.2 and BSD awk and grep, and on Windows with Git for
+  Windows' bash and gawk. Each job prints the tools it ran with; all three passed
+  the 57 checks.
 - **Differential**: on 7 historical ranges of two consumer repositories (5 to 70
   files, up to 23 candidates), the runner's candidates were identical to an
   independent implementation of step 5 as SKILL.md writes it (`git grep` on
