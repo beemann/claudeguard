@@ -7,19 +7,11 @@
 #   - no line in should-pass.txt is a candidate
 #
 # A line is a candidate when it matches no `exempt` pattern and some match of a
-# `detect` pattern is not overlapped by an `exempt_match` match. That is the rule
-# SKILL.md applies to a diff (step 5), in the same dialect: case-insensitive POSIX
-# ERE (`git grep -iE` there, `grep -iE` here).
-#
-# The two exemption keys answer different questions:
-#   exempt        - the LINE is fine in context (wrapped in `docker compose exec`,
-#                   a comment). Any match anywhere on the line drops it.
-#   exempt_match  - this VALUE is known-harmless (a documented dummy key, an
-#                   environment reference). It excuses only the detect matches it
-#                   overlaps, so `process.env.KEY || "sk-live-..."` is still a
-#                   candidate: the env reference does not excuse the literal.
-# Each detect pattern is matched on its own, so a long excused match cannot hide a
-# shorter real one; exempt_match matches are collected in one pass.
+# `detect` pattern is not overlapped by an `exempt_match` match. That predicate
+# (`is_candidate`) and the frontmatter readers live in scripts/lib/candidates.sh,
+# which the runners execute to build the candidates a model then adjudicates. This
+# harness sources the same file, so the fixtures test the exact code the gate runs,
+# not a copy of it. The dialect is case-insensitive POSIX ERE (`grep -iE`).
 #
 # Portable to bash 3.2 (the macOS default): no mapfile, no associative arrays.
 #
@@ -32,78 +24,14 @@ export LC_ALL=C
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 RULES_DIR="$ROOT/rulesets"
 FIX_DIR="$ROOT/fixtures"
+LIB="$ROOT/scripts/lib/candidates.sh"
 
 [ -d "$RULES_DIR" ] || { echo "test-rules: no rulesets/ directory"; exit 2; }
 [ -d "$FIX_DIR" ]   || { echo "test-rules: no fixtures/ directory"; exit 2; }
+[ -f "$LIB" ]       || { echo "test-rules: no scripts/lib/candidates.sh (re-run the installer)"; exit 2; }
 
-# Print the patterns under a frontmatter list key, one per line.
-# The CR is stripped first: a CRLF checkout must not blind the parser.
-list_patterns() { # <rule-file> <key>
-  awk -v k="$2" '
-    { sub(/\r$/, "") }
-    $0=="---"{d++; next}
-    d!=1{next}
-    $0==k":"{inl=1; next}
-    inl && /^[[:space:]]+-[[:space:]]/{print; next}
-    inl{inl=0}
-  ' "$1" | sed -E "s/^[[:space:]]*-[[:space:]]*'//; s/'[[:space:]]*\$//"
-}
-
-# Print the frontmatter id of a rule file; nothing if it has none.
-rule_id() { # <rule-file>
-  awk '
-    { sub(/\r$/, "") }
-    $0=="---"{d++; next}
-    d==1 && /^id:/{sub(/^id:[[:space:]]*/, ""); sub(/[[:space:]]+$/, ""); print; exit}
-  ' "$1"
-}
-
-# Fill the global array LIST with the patterns under a frontmatter key.
-read_list() { # <rule-file> <key>
-  LIST=()
-  local p
-  while IFS= read -r p; do LIST+=("$p"); done < <(list_patterns "$1" "$2")
-}
-
-# "<offset> <length>" in bytes for every match on a line. With several -e
-# arguments grep reports one leftmost-longest match per position, as git grep does.
-spans() { # <line> -e <pattern> [-e <pattern>...]
-  local line="$1" m text
-  shift
-  grep -obiE "$@" <<< "$line" | while IFS= read -r m; do
-    text="${m#*:}"
-    printf '%s %s\n' "${m%%:*}" "${#text}"
-  done || true
-}
-
-# True when the line is a candidate under DETECT, EXEMPT and EXEMPT_MATCH.
-is_candidate() { # <line>
-  local line="$1" ex="" p ds dl es el covered
-  local args=()
-  if [ "${#EXEMPT[@]}" -gt 0 ]; then
-    for p in "${EXEMPT[@]}"; do args+=(-e "$p"); done
-    if grep -qiE "${args[@]}" <<< "$line"; then return 1; fi
-    args=()
-  fi
-  if [ "${#EXEMPT_MATCH[@]}" -gt 0 ]; then
-    for p in "${EXEMPT_MATCH[@]}"; do args+=(-e "$p"); done
-    ex="$(spans "$line" "${args[@]}")"
-  fi
-  for p in "${DETECT[@]}"; do
-    while read -r ds dl; do
-      [ -n "$ds" ] || continue
-      covered=0
-      while read -r es el; do
-        [ -n "$es" ] || continue
-        if [ "$ds" -lt $((es + el)) ] && [ "$es" -lt $((ds + dl)) ]; then covered=1; break; fi
-      done <<EOF
-$ex
-EOF
-      if [ "$covered" -eq 0 ]; then return 0; fi
-    done < <(spans "$line" -e "$p")
-  done
-  return 1
-}
+# shellcheck source=lib/candidates.sh
+. "$LIB"
 
 fails=0
 tested=0

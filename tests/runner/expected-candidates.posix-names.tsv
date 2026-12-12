@@ -1,0 +1,6 @@
+# I1 ground truth for file names only a POSIX filesystem can hold (NTFS refuses
+# TAB and `"`). Added to expected-candidates.tsv when build-probe.sh created them.
+# git C-quotes such a name even with core.quotePath=false; the runner keeps the
+# quoted form, the one `git diff --name-only` prints.
+no-secrets	critical	"src/tab\tname.txt"	1
+no-secrets	critical	"src/quote\"name.txt"	1

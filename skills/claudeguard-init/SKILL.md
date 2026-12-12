@@ -41,7 +41,8 @@ script copies from the right place.
   ```
 
 The installer is idempotent: it refreshes engine files (`.claude/skills/claudeguard/SKILL.md`,
-`rulesets/_core/`, `scripts/check.*`, `scripts/test-rules.*`, the `_core` rules'
+`rulesets/_core/`, `scripts/check.*`, `scripts/test-rules.*`,
+`scripts/lib/candidates.sh` (the deterministic half both runners execute), the `_core` rules'
 fixtures) and leaves policy files untouched if they already exist
 (`rulesets/house/` with its fixtures, `claudeguard.config.json`, an existing
 `.github/workflows/claudeguard.yml`).

@@ -7,6 +7,11 @@ applies_to:
   - "**/prisma/**"
   - "**/seeds/**"
   - "**/*.migration.ts"
+  - "**/*.migration.mts"
+  - "**/*.migration.cts"
+  - "**/*.migration.js"
+  - "**/*.migration.mjs"
+  - "**/*.migration.cjs"
 enabled: true
 ---
 

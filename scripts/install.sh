@@ -77,6 +77,7 @@ copy_engine "scripts/check.ps1"      "scripts/check.ps1"
 copy_engine "scripts/check.sh"       "scripts/check.sh"
 copy_engine "scripts/test-rules.ps1" "scripts/test-rules.ps1"
 copy_engine "scripts/test-rules.sh"  "scripts/test-rules.sh"
+copy_engine "scripts/lib/candidates.sh" "scripts/lib/candidates.sh"
 chmod +x "$TARGET/scripts/check.sh" "$TARGET/scripts/test-rules.sh"
 for d in "$ENGINE_ROOT"/fixtures/*/; do
   [ -d "$d" ] || continue

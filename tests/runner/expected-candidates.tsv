@@ -1,0 +1,36 @@
+# I1 ground truth, written BEFORE the runner pre-step existed (decision: falsify,
+# do not self-attest). One row per candidate the probe repository built by
+# tests/runner/build-probe.sh MUST produce: rule, effective severity, file, line.
+# Order-insensitive. Every planted line and every negative control is documented
+# in build-probe.sh next to the line that creates it.
+no-conflict-markers	high	merge/a.txt	1
+no-conflict-markers	high	merge/b.txt	1
+no-conflict-markers	high	merge/c.txt	1
+no-secrets	critical	root-secret.txt	1
+no-secrets	critical	secrets/asia.txt	1
+no-secrets	critical	secrets/gh.txt	1
+no-secrets	critical	secrets/pat.txt	1
+no-secrets	critical	src/a b/key file.ts	1
+no-secrets	critical	src/@NONASCII_CJS@	1
+no-secrets	critical	secrets/google.txt	1
+no-secrets	critical	secrets/stripe.txt	1
+no-secrets	critical	secrets/sendgrid.txt	1
+no-secrets	critical	secrets/npm.txt	1
+no-secrets	critical	secrets/key.pem	1
+no-secrets	critical	src/crlf-secret.txt	2
+no-secrets	critical	config/db.txt	1
+no-secrets	critical	src/fallback.ts	1
+no-secrets	critical	src/plusplus.txt	2
+no-secrets	critical	src/minusminus.txt	2
+no-any	high	src/any1.ts	1
+no-any	high	src/any2.tsx	1
+no-any	high	src/crlf.mts	2
+no-any	high	src/any4.cts	1
+no-any	high	any5.ts	1
+no-any	high	src/any6.ts	1
+no-any	high	src/any7.ts	1
+no-any	high	src/any8.ts	1
+no-any	high	src/any9.ts	1
+no-any	high	src/any10.ts	1
+no-any	high	src/any11.ts	1
+probe-host-cmd	high	scripts/dev.sh	1
