@@ -6,6 +6,129 @@ plugin updates — bump it to ship changes to installed users.
 
 This project adheres to [Semantic Versioning](https://semver.org).
 
+## 0.5.0
+
+Stop taking the model's word for its own coverage. A gate verdict rested on the
+model running the detect commands of SKILL.md step 5 and evaluating `applies_to`
+itself, and both were measured to vary. On 2026-11-24, on transcripts of headless
+runs over one 63-file diff in a consumer repository (0.4.0 with a local prompt
+patch, now upstream), the `no-secrets` and `no-conflict-markers` commands were
+denied outright in one run (the report still said "checked — clean", verdict
+`PASS`), covered 10 to 13 of 63 files in another, and 45 of 63 in a third; the
+report stated "Files scanned" as 63, 55 and 57 for the same diff.
+
+Re-run for this release with `claude-opus-5-5` at effort `xhigh`, 0.4.0 covered
+every candidate: 23 of 23 on that diff and 31 of 31 on the probe below, in three
+of three runs each. The variance did not reproduce. What 0.5.0 changes is not
+that number but who states it: coverage is measured by the runner and checked,
+and a run that misses a candidate ends without a verdict instead of with one.
+
+### Changed — affects runner users
+- **The runners measure before the model runs.** `scripts/lib/candidates.sh
+  prepare` resolves every rule (config `enabled`/`severity` over frontmatter,
+  `applies_to` through git's own `:(glob)` pathspecs) and builds the detect
+  candidates from the added lines of `git diff --unified=0`, with every option a
+  user or repository config could change pinned. It writes `resolution.tsv`,
+  `files.tsv` and `candidates.tsv` to `.git/claudeguard/`; the prompt names the
+  files, never their content (file names are chosen by the diff's author).
+- **…and check after it ran.** `candidates.sh verify` requires one
+  `claudeguard-candidate: <nonce> <id> violation|dismissed` line per candidate,
+  with the run's nonce. A missing, repeated or unknown id, or no valid
+  disposition, is **no verdict (exit 2)** — a new reason for exit 2. A verdict below
+  what the model's own `violation` lines require (by severity and `block_on`) is
+  raised, and the report says so at the top.
+- **The report ends with the runner's verdict.** A *Runner-measured* section
+  (changed files, binary files, the resolution table, candidates adjudicated
+  *K/K*) and a final `claudeguard-verdict:` line, `NONE` when there is no verdict —
+  also after a failed `prepare` or a failed CLI, so a stale or partial report never
+  ends with someone else's `PASS`.
+- **`check.ps1` runs the same library** with the bash of Git for Windows (found
+  from `git --exec-path`; `bash` on `PATH` is often WSL's). No bash: exit 2. The
+  report is written as UTF-8 without a BOM on both PowerShell editions.
+- **A candidate file must equal `HEAD` in the working tree.** The model reads
+  candidate lines from the working tree; if a file holding one has uncommitted
+  changes, line numbers would point elsewhere, so `prepare` stops with exit 2 and
+  names the file.
+- **Policy the runner cannot read is an error, not an empty list**: invalid JSON in
+  the config, a severity outside `low|medium|high|critical`, a non-boolean
+  `enabled`, an inline or trailing-space list key (`applies_to: ["**/*"]`), a rule
+  without `applies_to`, an invalid ERE, two rule files with one id.
+
+### Changed — affects rule authors
+- **`applies_to` has a defined meaning: git glob pathspec** (`*` within one path
+  component, `**/` zero or more directories including the root, anchored at the
+  repository root). SKILL.md and the runner now say the same thing.
+- **House rule templates**: `measurement-first` adds `**/*.mts`, `**/*.cts`,
+  `**/*.mjs`, `**/*.cjs`; `no-any` adds `**/*.mts`, `**/*.cts`, and its ambient
+  declaration exemption covers `*.d.mts` and `*.d.cts`. Measured with the real gate
+  on a probe: the old globs gave `measurement-first` 0 files and missed `any` in a
+  `.mts` file (`PASS`); the new ones gave 3 files including a `.cjs` in the root,
+  and `FAIL`. TypeScript in `.astro` frontmatter stays uncovered, now documented.
+- **The suffix globs of `no-destructive-db` and `security-routes`**
+  (`**/*.migration.ts`, `**/*.route.ts`, `**/*.controller.ts`) gain their `.mts`,
+  `.cts`, `.js`, `.mjs` and `.cjs` variants. Neither rule has `detect`, so a file
+  the globs miss is never shown to the model: a `users.route.js` outside `routes/`,
+  `api/` and `controllers/` was not reviewed by `security-routes` at all. Git
+  pathspecs do not expand `{a,b}`, so each variant is a line of its own. Checked by
+  the runner self-test with one file per extension; not measured with a model run.
+
+### Fixed
+- **The runner prompt**: run every git command on its own and in plain form (no
+  `cd` prefix, no chaining, no pipes), and treat a denied command as a spelling
+  that was not permitted, not as "Bash is unavailable". A run once lost its
+  verdict because the model chained `cd … && git fetch …; git diff …`, the
+  allow-list denied the whole command, and the model gave up on Bash.
+
+### Verified (no model, no API key — `tests/runner/run.sh`)
+- **Ground truth written before the code**: a probe repository plants one
+  candidate per detect pattern (31 on Windows, 33 where the filesystem holds TAB
+  and `"` in names) beside negative controls — `exempt`, `exempt_match`, binary,
+  deleted, context and removed lines, a disabled rule, `+++`/`---` as line text,
+  CRLF, a space and non-ASCII in names, files in the root. `prepare` produced
+  exactly the expected set on Windows (Git Bash), Ubuntu 22.04 and 24.04 (mawk);
+  four mutants of the parser and predicate were each caught.
+- **Differential**: on 7 historical ranges of two consumer repositories (5 to 70
+  files, up to 23 candidates), the runner's candidates were identical to an
+  independent implementation of step 5 as SKILL.md writes it (`git grep` on
+  `HEAD`, hunk-header arithmetic; `tests/runner/skill-step5.sh`).
+- **Coverage and verdict** through `check.sh` and `check.ps1` with a stub CLI:
+  complete, missing, duplicate, unknown, foreign-nonce and malformed
+  adjudications, a `PASS` contradicted by a critical violation, a failed CLI.
+- **Parity**: `check.sh` and `check.ps1` write byte-identical measurements
+  (Windows PowerShell 5.1 and PowerShell 7 on Linux).
+- `scripts/test-rules.sh` sources the library; its output is byte-identical to
+  0.4.0's, and a mutant of the shared predicate fails it.
+
+### Verified (live gate runs, predictions written before the runs)
+Claude Code CLI 2.1.346, `claude-opus-5-5` at effort `xhigh`, the user's plugins
+off, Windows; one consumer repository's history.
+- **Ranges that passed before still pass**: three ranges of 5 to 15 files with no
+  candidate, `PASS` 0/0 each.
+- **The 63-file range above**: 23 of 23 adjudicated and `PASS` in three of three
+  runs, 2 to 3 minutes each (0.4.0 on the same range: 4 to 6).
+- **The module-extension probe** (`any` in a `.mts` file, a `.cjs` in the root):
+  `FAIL`, the candidate adjudicated a violation, `measurement-first` over 3 files.
+- **The probe of `tests/runner`**, 0.4.0 against 0.5.0, three runs each: both
+  31 of 31 and `FAIL`; 0.5.0 in about 3 minutes with 4 to 8 Bash calls, 0.4.0 in 5
+  to 6 with 38 to 42, among them 1 or 2 denied chained commands per run.
+- No run of 0.5.0 had a denied call or a tool outside the allow-list.
+- **CLI 2.1.309**, the version the workflow pins, reads `.git/claudeguard/` in
+  `dontAsk` mode (a one-file probe, Windows).
+
+### Upgrading
+- Plugin: `/plugin update`. Vendored copy: re-run the installer; it now also copies
+  `scripts/lib/candidates.sh`. **It does not touch your house rules**: if you kept
+  the templates, add by hand the `.mts`/`.cts`/`.mjs`/`.cjs` globs to your own
+  `measurement-first` and `no-any`, and the suffix variants to `no-destructive-db`
+  and `security-routes`.
+- A consumer with a local patch of `scripts/check.sh` or `check.ps1` (the
+  plain-command paragraph): the installer overwrites both; the paragraph is now
+  upstream.
+- Windows: `scripts/lib/candidates.sh` must be checked out with LF endings
+  (`*.sh text eol=lf` in `.gitattributes`); `check.ps1` stops with a message
+  otherwise.
+- The workflow needs no change: it runs `bash scripts/check.sh`.
+
 ## 0.4.0
 
 Make the deterministic layer do what the documentation says it does, and make the

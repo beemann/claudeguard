@@ -1,0 +1,43 @@
+name: Engine self-test
+
+# Tests of the engine itself: the deterministic half of the gate
+# (scripts/lib/candidates.sh) and both runners, driven by a stub CLI. No model and
+# no API key, so it runs on pull requests from forks as well.
+#
+# This workflow belongs to the ClaudeGuard repository. The installer vendors
+# .github/workflows/claudeguard.yml into a project, never this file, and does not
+# vendor tests/.
+
+on:
+  pull_request:
+  push:
+    branches: [main, dev]
+
+permissions:
+  contents: read
+
+jobs:
+  runner:
+    strategy:
+      fail-fast: false
+      matrix:
+        # ubuntu: GNU tools, mawk, PowerShell 7 for check.ps1.
+        # macos: bash 3.2 and the BSD tools the library promises to run on.
+        # windows: Git for Windows' bash, Windows PowerShell 5.1.
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Rule fixtures
+        run: bash scripts/test-rules.sh
+
+      - name: Runner (probe repository, stub CLI)
+        run: bash tests/runner/run.sh

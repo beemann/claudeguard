@@ -4,6 +4,8 @@ severity: medium
 applies_to:
   - "**/*.ts"
   - "**/*.tsx"
+  - "**/*.mts"
+  - "**/*.cts"
 enabled: true
 detect:
   - ': *any\b'
@@ -46,6 +48,12 @@ narrowing guard, a real interface, or a generic.
 interface, or a generic parameter. For genuinely dynamic shapes use `unknown`
 and validate (e.g. Zod) before use.
 
-**Exemptions:** `*.d.ts` ambient declarations wrapping untyped third-party code,
-and generated files. A `// @ts-expect-error` with an adjacent explanation is
-acceptable where a fix is genuinely out of scope.
+**Exemptions:** `*.d.ts`, `*.d.mts` and `*.d.cts` ambient declarations wrapping
+untyped third-party code, and generated files. A `// @ts-expect-error` with an
+adjacent explanation is acceptable where a fix is genuinely out of scope.
+
+**Extensions are listed, not implied.** A git glob matches the name as written:
+`**/*.ts` does not match `.mts` or `.cts`, so ES-module and CommonJS TypeScript
+are listed on their own. TypeScript in the frontmatter of `.astro` files (or in a
+`<script>` block of `.vue` or `.svelte`) is not covered: the detect patterns
+would also match the template around it.

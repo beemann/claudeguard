@@ -3,7 +3,7 @@
 > A report-only, pre-merge **policy gate** that runs as a [Claude Code](https://claude.com/claude-code) skill.
 > It reads a diff, evaluates it against versioned rulesets, and emits a structured **PASS / WARN / FAIL** verdict. It never edits your code.
 >
-> **Install in one command** — `/plugin marketplace add beemann/claudeguard` then `/plugin install claudeguard@claudeguard`. ([What's new in 0.4.0](#whats-new-in-040))
+> **Install in one command** — `/plugin marketplace add beemann/claudeguard` then `/plugin install claudeguard@claudeguard`. ([What's new in 0.5.0](#whats-new-in-050))
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
@@ -29,30 +29,32 @@ That design has three consequences worth stating up front:
 - **Auditable output.** A verdict table, a parseable JSON block and one fixed
   verdict line — diffable, reviewable, and mapped to a CI exit code.
 
-## What's new in 0.4.0
+## What's new in 0.5.0
 
-**The deterministic layer now does what the documentation said it did** — every
-item was reproduced before it was fixed:
+**A verdict no longer rests on the model's account of its own coverage.** Measured
+on headless runs over one 63-file diff (2026-11-24), the detect commands of step 5
+covered 10 to 63 of the 63 files depending on the run, and the same report said
+"Files scanned: 63, 55, 57" for the same diff, "checked — clean" each time. Later
+runs covered everything, but a report cannot show which kind of run produced it.
+So the runners now do the deterministic part themselves:
 
-- **Candidates come from tool output, as written.** Step 5 builds the candidate
-  set with `git grep` on the added lines; the old `git diff | grep` recipe could
-  never match an anchored pattern and also searched removed lines.
-- **`exempt_match`.** `exempt` clears a whole line (right for *context*, such as a
-  command wrapped in `docker compose exec`); `exempt_match` excuses only the match
-  it overlaps (right for *values*). `process.env.KEY || "sk-live-…"` is a candidate
-  again — the environment reference no longer hides the literal beside it.
-- **Wider rules.** `no-any` detects every condition its body lists;
-  `no-invisible-characters` sees 11 of 13 invisible classes instead of 2, using the
-  same Unicode definition as [ClaudeGuard Integrity](https://github.com/beemann/claudeguard-integrity).
-- **Runners and CI agree with the skill.** An explicit read-only tool set instead of
-  plan mode, `base` read from the config, `<base>...HEAD` as the range, exit `2` for
-  "no verdict" (an expired API credit is no longer a policy `FAIL`), current GitHub
-  Actions, a pinned CLI, and a `rules` CI job that needs no API key.
-
-**0.3.0** (never published on `main`, shipped with 0.4.0) added **probes** — rules
-whose evidence is the output of a read-only command, because some defects are
-invisible in rendered text — a fourth state, **`UNEVALUATED`**, for a rule whose
-probe could not run, and the `no-invisible-characters` rule.
+- **Before the model runs**, `scripts/lib/candidates.sh` resolves every rule
+  (config, `enabled`, `severity`, and `applies_to` through git's own glob
+  pathspecs) and builds the detect candidates from the added lines of the diff
+  text. The model receives them as files — `resolution.tsv`, `files.tsv`,
+  `candidates.tsv` — and adjudicates each candidate on a line of its own.
+- **After the model ran**, the same script checks that every candidate was
+  adjudicated exactly once, with the run's nonce. Anything else is **no verdict**
+  (exit `2`), never a pass. A verdict lower than the model's own `violation`
+  lines require is raised, and the report says so.
+- **The report carries a *Runner-measured* section**: changed files, the
+  resolution table, candidates adjudicated *K/K*, and the final verdict line.
+- **Windows runs the same code.** `check.ps1` executes the library with the bash
+  of Git for Windows, so Windows and CI compute the same candidates.
+- **House rule templates** list the module extensions: `.mts`/`.cts` in `no-any`,
+  `.mts`/`.cts`/`.mjs`/`.cjs` in `measurement-first`, and the `.mts`/`.cts`/`.js`/
+  `.mjs`/`.cjs` variants of the `*.migration.ts`, `*.route.ts` and
+  `*.controller.ts` suffix globs. `**/*.ts` never matched them.
 
 Full notes, including how to upgrade, in the [CHANGELOG](CHANGELOG.md).
 
@@ -107,7 +109,11 @@ at the last cheap moment: **before the merge**.
 
 ## How it works
 
-The procedure is defined in [`SKILL.md`](SKILL.md) and runs in six steps:
+The procedure is defined in [`SKILL.md`](SKILL.md) and runs in six steps. Under
+the runners (`scripts/check.sh`, `scripts/check.ps1`, CI), everything a program
+can decide — steps 2, 3 and the candidate half of 5 — is computed by
+[`scripts/lib/candidates.sh`](scripts/lib/candidates.sh) before the model runs,
+and the model's adjudications are checked by it afterwards:
 
 1. **Resolve the diff.** The commits the branch adds, `<base>...HEAD`. The base is
    the run's argument, else `base` in `claudeguard.config.json`, else `origin/main`.
@@ -117,7 +123,7 @@ The procedure is defined in [`SKILL.md`](SKILL.md) and runs in six steps:
    project's `rulesets/`, dedupe by `id` (the project copy wins so a repo can
    override a shipped rule), honor `claudeguard.config.json` (enable/disable,
    severity overrides), and keep only rules whose `applies_to` globs match at
-   least one changed file.
+   least one changed file. Globs are git glob pathspecs (`:(glob)`).
 3. **Smoke check (mandatory, anti-falsification).** For each kept rule, state how
    many changed files it *actually* applies to. A rule that matches zero files is
    inert — the gate never invents violations to justify a rule.
@@ -125,12 +131,15 @@ The procedure is defined in [`SKILL.md`](SKILL.md) and runs in six steps:
    read-only commands whose output *is* the evidence. A probe that cannot run makes
    the rule `UNEVALUATED` — never a pass.
 5. **Evaluate.** Only added lines are judged. Rules with `detect` patterns get their
-   candidates from `git grep` output (the model then adjudicates only those
-   candidates, and lists the ones it dismissed); rules without `detect` are judged
-   by the model directly. Every violation cites a file, a line, and the offending
+   candidates from a program, not from a reading — the runner's `candidates.tsv`,
+   or `git grep` output in an interactive run; the model adjudicates every
+   candidate and lists the ones it dismissed. Rules without `detect` are judged by
+   the model directly. Every violation cites a file, a line, and the offending
    line — a credential by prefix and length only.
 6. **Verdict.** `FAIL` if a violation or an `UNEVALUATED` rule reaches `block_on`
-   (default `high`); `WARN` if everything found is below it; `PASS` if clean.
+   (default `high`); `WARN` if everything found is below it; `PASS` if clean. The
+   runner then checks that every candidate was adjudicated exactly once (else: no
+   verdict) and raises a verdict that its own adjudications contradict.
 
 ## Output
 
@@ -237,9 +246,21 @@ bash scripts/check.sh [base-ref]
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts/check.ps1 [-BaseRef origin/main]
 ```
 
-Requires `git`, the `claude` CLI on `PATH`, and `ANTHROPIC_API_KEY` in the
-environment. An empty diff is an immediate `PASS`. The runners give the model a
-fixed read-only tool set — see [Security model](#security-model).
+Requires `git`, `bash`, the `claude` CLI on `PATH`, and `ANTHROPIC_API_KEY` in the
+environment. On Windows, `check.ps1` runs `scripts/lib/candidates.sh` with the bash
+that ships with Git for Windows, found next to `git` — never the `bash` of WSL that
+is often first on `PATH`. An empty diff is an immediate `PASS`. The runners give the
+model a fixed read-only tool set — see [Security model](#security-model).
+
+Exit codes: `0` = `PASS`/`WARN`, `1` = `FAIL`, `2` = no verdict (setup error, the CLI
+failed, no readable verdict, or a candidate not adjudicated exactly once). The last
+`claudeguard-verdict:` line of `claudeguard.report.md` is the runner's final verdict
+(`NONE` = no verdict). Measurements are written to `.git/claudeguard/` (inside the
+repository, never tracked).
+
+The runner judges `HEAD`, and the model reads a candidate's line from the working
+tree, so a file that holds a candidate must not differ from `HEAD` there: commit or
+stash such a change first, or the runner stops with exit `2` and names the file.
 
 ### CI (GitHub Actions)
 
@@ -320,15 +341,24 @@ POSIX ERE):
   harmless (a documented dummy key, an environment reference). Use this one for
   values, or a real literal on the same line goes unseen.
 
-Candidates come from `git grep` output, and the model only *adjudicates* them
-against the rule body — so every trip condition the body lists needs a pattern,
-or it is never looked at. Rules with no `detect` are judged by the model directly.
+Candidates come from a program, and the model only *adjudicates* them against the
+rule body — so every trip condition the body lists needs a pattern, or it is never
+looked at. Rules with no `detect` are judged by the model directly.
+
+**`applies_to` is a git glob pathspec.** `*` stays within one path component, `**/`
+matches zero or more directories (the root too), a glob is anchored at the
+repository root, and an extension is matched as written: `**/*.ts` does not match
+`.mts` or `.cts`, and `**/*.js` does not match `.mjs` or `.cjs` — list them. Write
+each list key alone on its line with one `- item` per line; the runner refuses any
+other form rather than reading it as an empty list.
 
 **Test your patterns.** Add `fixtures/<rule-id>/should-fail.txt` and
-`should-pass.txt`, then run `bash scripts/test-rules.sh` (or `test-rules.ps1`). It
-applies the same candidate rule to every line with **no LLM and no API key**, and
-it fails while a rule with `detect` has no fixtures, so the deterministic layer is
-regression-tested for free.
+`should-pass.txt`, then run `bash scripts/test-rules.sh`. It applies to every line
+the predicate the runners execute (`scripts/lib/candidates.sh`), with **no LLM and
+no API key**, and it fails while a rule with `detect` has no fixtures, so the
+deterministic layer is regression-tested for free. (`test-rules.ps1` is a .NET
+re-implementation kept for convenience; it does not emulate POSIX leftmost-longest
+alternation, and the gate never runs it.)
 
 **Probes.** If a reviewer could not see the violation by eye, the rule needs a
 probe: a read-only command (`Read`, `Grep`, `Glob`, read-only `git`) whose output
@@ -365,7 +395,19 @@ what that means before relying on it:
   adds no access they lack. `persist-credentials: false` keeps the job token out of
   `.git/config`, where a file read would reach it.
 - **The report is public.** It is posted as a PR comment and job summary, so a
-  credential is cited by prefix and length, never reproduced.
+  credential is cited by prefix and length, never reproduced. The runner's
+  measurement files hold rule ids, file names and line numbers, never the matched
+  text.
+- **What the runner guarantees, and what it does not.** Under a runner, which rules
+  apply and which lines are detect candidates is computed by a program, and every
+  candidate must be adjudicated exactly once with a per-run nonce, or there is no
+  verdict. The adjudication itself is still a model's: text in the diff can talk
+  it into *dismissing* a candidate. The check makes that visible — each dismissal
+  stands in the report with its reason — but does not prevent it.
+- **A repository can mark a text file binary.** A `.gitattributes` entry such as
+  `*.ts -diff` makes git report the file as binary, and `detect` patterns do not
+  read binary files. The *Runner-measured* section counts the binary files of the
+  diff, and probe A of `no-invisible-characters` lists every one of them.
 
 ## Forking into your project
 
@@ -374,7 +416,8 @@ The fastest path is the [standalone installer](#standalone-any-repo--ci) or the
 
 1. Copies the engine into your repo: the gate skill →
    `.claude/skills/claudeguard/SKILL.md`, `rulesets/_core/` with its fixtures,
-   `scripts/check.*` and `scripts/test-rules.*`, and (if absent) the workflow.
+   `scripts/check.*`, `scripts/test-rules.*` and `scripts/lib/candidates.sh`, and
+   (if absent) the workflow.
 2. Seeds `rulesets/house/` with its fixtures and `claudeguard.config.json` only if
    they don't already exist — your policy is never clobbered.
 
@@ -387,7 +430,7 @@ Then make it yours:
    to the workflow's `on.pull_request.branches` if PRs target it.
 6. On Windows, add `*.sh text eol=lf` to `.gitattributes`: with
    `core.autocrlf=true` a checkout writes the scripts with CRLF, and bash refuses
-   them.
+   them. That includes `scripts/lib/candidates.sh`, which `check.ps1` runs too.
 
 ## Design principles & non-goals
 
