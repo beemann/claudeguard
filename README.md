@@ -409,6 +409,9 @@ what that means before relying on it:
   read binary files. The *Runner-measured* section counts the binary files of the
   diff, and probe A of `no-invisible-characters` lists every one of them.
 
+To report a vulnerability, see [SECURITY.md](SECURITY.md): privately, not in a public
+issue.
+
 ## Forking into your project
 
 The fastest path is the [standalone installer](#standalone-any-repo--ci) or the
