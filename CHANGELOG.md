@@ -13,6 +13,15 @@ reporting), which versions get fixes, and what counts as a vulnerability against
 README's Security model, which now links it. Nothing installed changes, so the plugin
 version stays.
 
+A run that Dependabot triggers gets Dependabot secrets only, so the gate ended there
+with an unexplained "no verdict". The workflow now says so, both in a comment on the
+`gate` job and in the failure message of such a run, and sets out the two choices: add
+`ANTHROPIC_API_KEY` to Dependabot secrets too, or skip the job for the bot. It does not
+skip by default, because a skipped job reports "Success" and a required gate check
+would then pass without a verdict. The README, `claudeguard-init` and both installers
+name the Dependabot secret. Behaviour is unchanged; the workflow and the installers'
+messages are installed content, so this ships with the next version.
+
 ## 0.5.0
 
 Stop taking the model's word for its own coverage. A gate verdict rested on the

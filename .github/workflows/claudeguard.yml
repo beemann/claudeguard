@@ -33,6 +33,14 @@ jobs:
         run: bash scripts/test-rules.sh
 
   gate:
+    # Dependabot: a run that Dependabot triggers gets Dependabot secrets only, not
+    # repository secrets, so with the key among repository secrets alone it ends with
+    # "no verdict". Two choices: add ANTHROPIC_API_KEY to Dependabot secrets too, so
+    # the bot's pull requests are judged, or skip this job for the bot with
+    #   if: github.actor != 'dependabot[bot]'
+    # A skipped job reports its status as "Success", so a required gate check then
+    # passes on the bot's pull requests without a verdict. This file does not skip:
+    # a check that could not run must not read as one that passed.
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -107,6 +115,7 @@ jobs:
         if: steps.gate.outputs.exit_code != '0'
         env:
           EXIT_CODE: ${{ steps.gate.outputs.exit_code }}
+          ACTOR: ${{ github.actor }}
         run: |
           if [ "$EXIT_CODE" = "1" ]; then
             echo "ClaudeGuard: policy FAIL - see the report."
@@ -114,5 +123,9 @@ jobs:
             echo "ClaudeGuard: no verdict (exit ${EXIT_CODE:-none}) - a setup or infrastructure"
             echo "error, not a policy finding. See the gate step log. On a pull request from"
             echo "a fork, repository secrets are withheld, so the gate cannot run there."
+            if [ "$ACTOR" = "dependabot[bot]" ]; then
+              echo "This run was triggered by Dependabot, which gets Dependabot secrets only:"
+              echo "see the comment on the gate job in this workflow for the two choices."
+            fi
           fi
           exit 1

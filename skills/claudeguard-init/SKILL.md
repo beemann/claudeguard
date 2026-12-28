@@ -57,7 +57,9 @@ user:
    the runners default to it. If pull requests target that branch, add it to
    `on.pull_request.branches` in `.github/workflows/claudeguard.yml`.
 2. **Enable CI** — add the repository secret `ANTHROPIC_API_KEY` so the GitHub
-   Actions workflow can run the gate.
+   Actions workflow can run the gate. If the project uses Dependabot, its runs get
+   Dependabot secrets only and report "no verdict" without the key there; the
+   comment on the `gate` job in the workflow sets out the two choices.
 
 Optionally suggest tuning `rulesets/house/` to the project's stack (e.g. Bun vs
 npm, Drizzle vs Prisma, Hono vs Express) — every rule with `detect` patterns needs
