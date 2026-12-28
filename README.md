@@ -272,7 +272,9 @@ jobs on every pull request to `main`/`master` (add your integration branch to
   fixtures. No model, no API key.
 - **`gate`** — the verdict. Posts the report as a PR comment and job summary, and
   blocks the merge on `FAIL` or on "no verdict". Add a repository secret
-  `ANTHROPIC_API_KEY` to activate it.
+  `ANTHROPIC_API_KEY` to activate it. A run that Dependabot triggers gets
+  Dependabot secrets only, so without the key there it reports "no verdict"; the
+  comment on the `gate` job sets out the two choices.
 
 The Claude Code CLI is pinned in the workflow; bump it deliberately.
 
@@ -390,7 +392,10 @@ what that means before relying on it:
 - **Secrets in CI.** The workflow uses `on: pull_request`, not
   `pull_request_target`. GitHub withholds secrets from pull requests opened from
   forks, so an untrusted PR cannot reach the API key — and the gate cannot run
-  there either (reported as "no verdict"; the `rules` job still runs). On a
+  there either (reported as "no verdict"; the `rules` job still runs). GitHub treats
+  a run that Dependabot triggers the same way and gives it Dependabot secrets only.
+  The workflow does not skip such runs: a skipped job reports "Success", so a
+  required gate check would pass without a verdict. On a
   same-repository PR the author can already change the workflow itself, so the gate
   adds no access they lack. `persist-credentials: false` keeps the job token out of
   `.git/config`, where a file read would reach it.
