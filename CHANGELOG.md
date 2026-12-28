@@ -6,6 +6,13 @@ plugin updates — bump it to ship changes to installed users.
 
 This project adheres to [Semantic Versioning](https://semver.org).
 
+## Unreleased
+
+`SECURITY.md`: how to report a vulnerability (GitHub's private vulnerability
+reporting), which versions get fixes, and what counts as a vulnerability against the
+README's Security model, which now links it. Nothing installed changes, so the plugin
+version stays.
+
 ## 0.5.0
 
 Stop taking the model's word for its own coverage. A gate verdict rested on the
