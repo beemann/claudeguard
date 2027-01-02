@@ -159,8 +159,10 @@ expect_gate() { # <sh|ps> <mode> <exit> <final verdict> [<text in report or cons
   local runner="$1" mode="$2" v
   run_gate "$runner" "$mode"
   v="$(last_verdict | tr -d '\r')"
+  # grep opens both files itself: `cat ... | grep -q` fails under pipefail when grep
+  # exits on the first match while cat is still writing (SIGPIPE, exit 141).
   if [ "$RC" = "$3" ] && [ "$v" = "$4" ] \
-     && { [ -z "${5:-}" ] || cat "$WORK/gate.out" claudeguard.report.md | grep -qF -- "$5"; }; then
+     && { [ -z "${5:-}" ] || grep -qF -- "$5" "$WORK/gate.out" claudeguard.report.md; }; then
     pass "I3 $runner $mode: exit $RC, report ends $v"
   else
     fail "I3 $runner $mode: exit $RC (want $3), report ends '$v' (want $4)${5:+, expected text: $5}"
