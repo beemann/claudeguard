@@ -6,12 +6,7 @@ plugin updates — bump it to ship changes to installed users.
 
 This project adheres to [Semantic Versioning](https://semver.org).
 
-## Unreleased
-
-`SECURITY.md`: how to report a vulnerability (GitHub's private vulnerability
-reporting), which versions get fixes, and what counts as a vulnerability against the
-README's Security model, which now links it. Nothing installed changes, so the plugin
-version stays.
+## 0.5.1
 
 A run that Dependabot triggers gets Dependabot secrets only, so the gate ended there
 with an unexplained "no verdict". The workflow now says so, both in a comment on the
@@ -19,8 +14,18 @@ with an unexplained "no verdict". The workflow now says so, both in a comment on
 `ANTHROPIC_API_KEY` to Dependabot secrets too, or skip the job for the bot. It does not
 skip by default, because a skipped job reports "Success" and a required gate check
 would then pass without a verdict. The README, `claudeguard-init` and both installers
-name the Dependabot secret. Behaviour is unchanged; the workflow and the installers'
-messages are installed content, so this ships with the next version.
+name the Dependabot secret. The gate's behaviour is unchanged.
+
+**Upgrading.** The plugin update brings the new installers and `claudeguard-init`. An
+existing `.github/workflows/claudeguard.yml` is policy, and the installers never
+overwrite it, so a repository that already has one keeps its old comment and message.
+To get them, copy the comment on the `gate` job and the `ACTOR` lines of the *Enforce
+verdict* step from the new template.
+
+Also since 0.5.0, with nothing installed: `SECURITY.md` says how to report a
+vulnerability (GitHub's private vulnerability reporting), which versions get fixes,
+and what counts as a vulnerability against the README's Security model, which now
+links it.
 
 ## 0.5.0
 

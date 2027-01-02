@@ -3,7 +3,7 @@
 > A report-only, pre-merge **policy gate** that runs as a [Claude Code](https://claude.com/claude-code) skill.
 > It reads a diff, evaluates it against versioned rulesets, and emits a structured **PASS / WARN / FAIL** verdict. It never edits your code.
 >
-> **Install in one command** — `/plugin marketplace add beemann/claudeguard` then `/plugin install claudeguard@claudeguard`. ([What's new in 0.5.0](#whats-new-in-050))
+> **Install in one command** — `/plugin marketplace add beemann/claudeguard` then `/plugin install claudeguard@claudeguard`. ([What's new in 0.5.1](#whats-new-in-051))
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
@@ -28,6 +28,18 @@ That design has three consequences worth stating up front:
   would mutate the very diff a human just reviewed. ClaudeGuard reports; you act.
 - **Auditable output.** A verdict table, a parseable JSON block and one fixed
   verdict line — diffable, reviewable, and mapped to a CI exit code.
+
+## What's new in 0.5.1
+
+**A run that Dependabot triggers says why it has no verdict.** GitHub gives such a
+run Dependabot secrets only, so with `ANTHROPIC_API_KEY` among repository secrets
+alone the gate ended with an unexplained "no verdict". The workflow template now
+explains this in a comment on the `gate` job and in the failure message, with the two
+choices: add the key to Dependabot secrets too, or skip the job for the bot. A
+skipped job reports "Success" to a required check, so the template stays
+fail-closed. The installers and `claudeguard-init` name the Dependabot secret. The
+gate's behaviour is unchanged. An existing workflow is never overwritten, so see the
+[CHANGELOG](CHANGELOG.md) for what to copy.
 
 ## What's new in 0.5.0
 
